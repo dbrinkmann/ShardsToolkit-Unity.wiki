@@ -32,6 +32,30 @@ This walks one model (a crate, say) from Unity to a solid object in game. The ex
 
 Any object created from that template gets the collision automatically; you don't add anything else to the template.
 
+## Placing objects in a map
+
+**An object in your map only has collision if it is an instance of a client object prefab from your object library.** The server never sees your scene's meshes or Unity colliders. When you build, the toolkit lists every client object prefab instance in the scene in `PermanentObjects.xml`, with its `ClientId`, position, rotation, scale and library. The server then gives each one the collision boxes recorded for that `ClientId` in `ObjectCollisionData.xml`.
+
+1. Make the object a client object in your library first (quick start steps 2–5).
+2. Drag **the prefab** from the Project window into your scene. Don't drag in the `.fbx` or a copy of its mesh.
+3. Move, rotate and scale it as you like. The collision follows the instance.
+4. Build with the scene under **Mod Scenes** and the library under **Custom Object Libraries**.
+5. Open `<Mods Path>/my-mod/mapdata/<SceneName>/PermanentObjects.xml` and check there is a `StaticObject` line for each placed object. Each line starts with the object's `ClientId` and ends with your library name.
+6. Restart the server.
+
+What gets collision in game:
+
+| In your scene | Collision in game? | Why |
+| --- | --- | --- |
+| An instance of a prefab in your library | Yes | It's exported with its `ClientId` |
+| A model, `.fbx` or mesh dragged in directly, even with a mesh collider | No | It isn't a client object, so the server never hears about it. Players see it and walk through it |
+| An unpacked prefab instance (**Unpack Prefab**) | No | It's lost its link to the prefab, so the build skips it and logs `ClientObject with no Prefab!` in the Console |
+| A client object prefab that isn't in a library | No | The build only sets `ClientId` on library prefabs, so it keeps 0 (or an old id) |
+| An instance whose `Collider` boxes you edited in the scene | Uses the prefab's boxes, not your edits | The server looks boxes up by `ClientId`. Edit the prefab itself, then rebuild |
+| An instance under a rotated or scaled parent | Wrong place or size | The export uses the object's world position but its local rotation and scale. Group objects under parents with no rotation and a scale of 1 |
+
+For terrain and ground that isn't a client object, paint collision with **LoA Toolkit → Dynamic Editors → Collision Editor** instead.
+
 ## How collision works
 
 The server, not the client, decides what blocks movement, and it reads that from `ObjectCollisionData.xml`. The toolkit writes that file when you build your object library, from **box colliders on child objects named exactly `Collider`**. A collider anywhere else, including on the prefab root, is silently ignored: the object looks fine in game but players walk through it.
@@ -80,6 +104,7 @@ Scripts can also change an object's collision at runtime: `obj:SetCollisionBound
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
+| An object in my map has no collision, but the same object made with `/create` does | It was placed as a model or an unpacked prefab, not a library prefab instance | Replace it with an instance of the prefab; see [Placing objects in a map](#placing-objects-in-a-map) |
 | Players walk straight through the object | Collider is on the root, renamed (`Collider (1)`), or isn't a box | Move it to a direct child named exactly `Collider` with a `BoxCollider`, rebuild |
 | No entry for the object in `ObjectCollisionData.xml` | Same as above, or the prefab has a `Mobile` component | Fix the collider; creatures use `BodyOffset` instead |
 | XML is right but no collision in game | Server not restarted, or the mod isn't in the cluster config | Restart; check the `Mod` entry lists your bundle |
